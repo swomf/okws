@@ -51,13 +51,16 @@ var rootCmd = &cobra.Command{
 
 		http.HandleFunc("/", directoryHandler(absDir))
 
+		// bind can be an empty string. 0.0.0.0 is chosen,
+		// but the preferred outbound ip is printed for convenience.
+		var address string
 		if len(bind) == 0 {
-			bind = GetPreferredOutboundIP().String()
+			fmt.Printf("Serving directory browser on http://%s:%d from '%s'\n", GetPreferredOutboundIP().String(), port, absDir)
+			address = fmt.Sprintf("%s:%d", "0.0.0.0", port)
+		} else {
+			fmt.Printf("Serving directory browser on http://%s:%d from '%s'\n", bind, port, absDir)
+			address = fmt.Sprintf("%s:%d", bind, port)
 		}
-
-		address := fmt.Sprintf("%s:%d", bind, port)
-
-		fmt.Printf("Serving directory browser on http://%s from '%s'\n", address, absDir)
 
 		return http.ListenAndServe(address, nil)
 	},
