@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>{{ .Path }}</title>
+<style>
+img {
+    max-width: 75vw;
+    margin: 10px 0;
+}
+</style>
+</head>
+<body>
+
+<h2>{{ .Path }}</h2>
+
+<div>
+{{ if .Parent }}
+  <a href="{{ .Parent }}">&lt;-- parent directory</a><br><br>
+{{ end }}
+
+{{ range .Dirs }}
+  <a href="{{ . }}/">{{ . }}/</a><br>
+{{ end }}
+</div>
+
+{{ range .Images }}
+  <img loading="lazy" src="{{ . }}" alt="" title="{{ . }}">
+{{ end }}
+
+{{ range .Files }}
+  <a href="{{ . }}">{{ . }}</a><br>
+{{ end }}
+
+</body>
+</html>

@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"html/template"
 	"log"
@@ -80,46 +81,10 @@ func main() {
 	}
 }
 
-// dirty way to embed html into go
-// TODO: refactor using embedded html lib or something like that
-var tmpl = template.Must(template.New("dir").Parse(`
-<!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8">
-<title>{{ .Path }}</title>
-<style>
-img {
-    max-width: 75vw;
-    margin: 10px 0;
-}
-</style>
-</head>
-<body>
+//go:embed template.html
+var directoryHTML string
 
-<h2>{{ .Path }}</h2>
-
-<div>
-{{ if .Parent }}
-  <a href="{{ .Parent }}">&lt;-- parent directory</a><br><br>
-{{ end }}
-
-{{ range .Dirs }}
-  <a href="{{ . }}/">{{ . }}/</a><br>
-{{ end }}
-</div>
-
-{{ range .Images }}
-  <img loading="lazy" src="{{ . }}" alt="" title="{{ . }}">
-{{ end }}
-
-{{ range .Files }}
-  <a href="{{ . }}">{{ . }}</a><br>
-{{ end }}
-
-</body>
-</html>
-`))
+var tmpl = template.Must(template.New("dir").Parse(directoryHTML))
 
 func directoryHandler(base string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
