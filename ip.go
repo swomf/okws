@@ -1,8 +1,12 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"log"
 	"net"
+	"os"
+	"syscall"
 )
 
 func getPreferredOutboundIP() string {
@@ -16,17 +20,38 @@ func getPreferredOutboundIP() string {
 		return "0.0.0.0"
 	}
 	defer conn.Close()
-
-	localAddr := conn.LocalAddr().(*net.UDPAddr)
-
-	return localAddr.IP.String()
+	return conn.LocalAddr().(*net.UDPAddr).IP.String()
 }
 
-// if bind is an empty string, 0.0.0.0 is chosen.
-func setupAddress(bind string, port int) (address string, bindToDisplay string) {
-	if len(bind) == 0 {
-		return fmt.Sprintf("%s:%d", "0.0.0.0", port), getPreferredOutboundIP()
-	} else {
-		return fmt.Sprintf("%s:%d", bind, port), bind
+func SetupIPAndPort(bind string, port int) (usefulIPForTerminal string, actualPort int) {
+	actualPort = UnusedTCPPort(bind, port) // port++ until port untaken
+	if bind == "0.0.0.0" {
+		return getPreferredOutboundIP(), actualPort
 	}
+	return bind, actualPort
+}
+
+// technically theres a race condition but idgaf
+func UnusedTCPPort(bind string, startPort int) int {
+	// https://github.com/google/syzkaller/blob/master/vm/vmimpl/vmimpl.go
+	for port := startPort; port <= 65535; port++ {
+		ln, err := net.Listen("tcp", fmt.Sprintf("%s:%d", bind, port))
+		if err == nil {
+			// --port 0 makes the os pick it so we dont just return port directly
+			defer ln.Close()
+			return ln.Addr().(*net.TCPAddr).Port
+		}
+		var opErr *net.OpError
+		if errors.As(err, &opErr) && opErr.Op == "listen" {
+			var syscallErr *os.SyscallError
+			if errors.As(opErr.Err, &syscallErr) {
+				if errors.Is(syscallErr.Err, syscall.EADDRINUSE) || errors.Is(syscallErr.Err, syscall.EACCES) {
+					continue
+				}
+			}
+		}
+		log.Fatalf("error allocating port %s:%d: %v", bind, port, err)
+	}
+	log.Fatalf("no open port >= %d", startPort)
+	return 0
 }

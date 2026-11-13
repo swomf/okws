@@ -15,6 +15,7 @@ I try to patch my wanted features into a Go server.
     - If all child directories contain `raw.pdf` then we're in a slug zone
       so list papers by dirname
 - Print best-effort outbound IP as default bind (as opposed to 0.0.0.0)
+- Do port++ until we have an untaken port
 
 ## installation
 
