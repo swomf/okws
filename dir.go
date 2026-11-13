@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"html/template"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +12,15 @@ import (
 
 //go:embed template.html
 var directoryHTML string
-var tmpl = template.Must(template.New("dir").Parse(directoryHTML))
+
+var tmpl = template.Must(template.New("dir").
+	Funcs(template.FuncMap{"escapedPath": func(p string) string {
+		// according to https://github.com/golang/go/issues/38837
+		// you can leave all the path escaping to the end, which is cute.
+		u := url.URL{Path: p}
+		return u.EscapedPath()
+	}}).
+	Parse(directoryHTML))
 
 type directoryPage struct {
 	Path   string

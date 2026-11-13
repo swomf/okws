@@ -16,20 +16,20 @@ img {
 
 <div>
 {{ if .Parent }}
-  <a href="{{ .Parent }}">&lt;-- parent directory</a><br><br>
+  <a href="{{ escapedPath .Parent }}">&lt;-- parent directory</a><br><br>
 {{ end }}
 
 {{ range .Dirs }}
-  <a href="{{ . }}/">{{ . }}/</a><br>
+  <a href="{{ escapedPath . }}/">{{ . }}/</a><br>
 {{ end }}
 </div>
 
 {{ range .Images }}
-  <img loading="lazy" src="{{ . }}" alt="" title="{{ . }}">
+  <img loading="lazy" src="{{ escapedPath . }}" alt="" title="{{ . }}">
 {{ end }}
 
 {{ range .Files }}
-  <a href="{{ . }}">{{ . }}</a><br>
+  <a href="{{ escapedPath . }}">{{ . }}</a><br>
 {{ end }}
 
 </body>
