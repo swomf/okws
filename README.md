@@ -9,6 +9,11 @@ I try to patch my wanted features into a Go server.
 
 - Use index.html if exists. Otherwise:
   - Generate a file list that lazy-loads all images as embedded
+  - About `raw.pdf` slugs:
+    - If contains `raw.pdf`, open in embedded PDF viewer
+      using dir name (slug) as tab title
+    - If all child directories contain `raw.pdf` then we're in a slug zone
+      so list papers by dirname
 - Print best-effort outbound IP as default bind (as opposed to 0.0.0.0)
 
 ## installation

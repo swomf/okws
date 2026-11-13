@@ -3,6 +3,7 @@ package main
 import (
 	_ "embed"
 	"html/template"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -14,27 +15,36 @@ import (
 var directoryHTML string
 
 var tmpl = template.Must(template.New("dir").
-	Funcs(template.FuncMap{"escapedPath": func(p string) string {
-		// according to https://github.com/golang/go/issues/38837
-		// you can leave all the path escaping to the end, which is cute.
-		u := url.URL{Path: p}
-		return u.EscapedPath()
-	}}).
+	Funcs(template.FuncMap{
+		"base": filepath.Base,
+		"escapedPath": func(p string) string {
+			// according to https://github.com/golang/go/issues/38837
+			// you can leave all the path escaping to the end, which is cute.
+			u := url.URL{Path: p}
+			return u.EscapedPath()
+		},
+	}).
 	Parse(directoryHTML))
 
 type directoryPage struct {
-	Path   string
-	Parent string
-	Dirs   []string
-	Images []string
-	Files  []string
+	Title          string
+	SlugZonePDFURL string   // please
+	SlugZone       bool     // please
+	SlugPapers     []string // please
+	Path           string
+	Parent         string
+	Dirs           []string
+	Images         []string
+	Files          []string
 }
 
 func directoryHandler(base string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		requestedPath := filepath.Clean(r.URL.Path)
+		page := directoryPage{}
+		page.Path = filepath.Clean(r.URL.Path)
+		page.Title = page.Path
 
-		fsPath := filepath.Join(base, requestedPath)
+		fsPath := filepath.Join(base, page.Path)
 
 		// serve real files directly
 		if fileExists(fsPath) && !isDir(fsPath) {
@@ -51,55 +61,62 @@ func directoryHandler(base string) http.HandlerFunc {
 		}
 
 		// render the directory otherwise
-		entries, err := os.ReadDir(fsPath)
+		dirEntries, err := os.ReadDir(fsPath)
 		if err != nil {
 			http.NotFound(w, r)
 			return
 		}
 
-		// we dont need a full dfs/bfs search because the url request
-		// worries about that for us
-		// btw its already sorted https://gohugo.io/functions/os/readdir/
-		var dirs, images, files []string
-		for _, e := range entries {
+		// set parent directory link
+		if page.Path != "/" {
+			page.Parent = filepath.Dir(page.Path)
+			if page.Parent == "." {
+				page.Parent = "/"
+			}
+		}
+
+		// if we see raw.pdf in the current dir, then we assume it's time to pdf-view.
+		// it would be safer to check the parent dir to ensure slugzoneness but idrc.
+		if isRegularFile(filepath.Join(fsPath, "raw.pdf")) {
+			page.Title = filepath.Base(filepath.Clean(fsPath))
+			page.SlugZonePDFURL = filepath.Join(page.Path, "raw.pdf")
+			submitDirectoryHTMLPage(w, page)
+			return
+		}
+
+		for _, e := range dirEntries {
 			name := e.Name()
-			relativePath := filepath.Join(requestedPath, name)
+			relativePath := filepath.Join(page.Path, name)
 			if e.IsDir() {
-				dirs = append(dirs, relativePath)
+				page.Dirs = append(page.Dirs, relativePath)
+				if isRegularFile(filepath.Join(fsPath, name, "raw.pdf")) {
+					page.SlugPapers = append(page.SlugPapers, relativePath)
+				}
 			} else {
-				ext := strings.ToLower(filepath.Ext(name))
-				if isImage(ext) {
-					images = append(images, relativePath)
+				if isImage(name) {
+					page.Images = append(page.Images, relativePath)
 				} else {
-					files = append(files, relativePath)
+					page.Files = append(page.Files, relativePath)
 				}
 			}
 		}
 
-		// build parent directory link
-		var parent string
-		if requestedPath != "/" {
-			parent = filepath.Dir(requestedPath)
-			if parent == "." {
-				parent = "/"
-			}
-		}
+		page.SlugZone = len(page.SlugPapers) == len(page.Dirs) && len(page.Dirs) > 0
 
-		data := directoryPage{
-			Path:   requestedPath,
-			Parent: parent,
-			Dirs:   dirs,
-			Images: images,
-			Files:  files,
-		}
+		submitDirectoryHTMLPage(w, page)
+	}
+}
 
-		tmpl.Execute(w, data)
+func submitDirectoryHTMLPage(w http.ResponseWriter, data directoryPage) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := tmpl.Execute(w, data); err != nil {
+		log.Printf("render directory %q: %v", data.Path, err)
 	}
 }
 
 // helper funcs
-func isImage(ext string) bool {
-	switch ext {
+func isImage(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
 	// NOTE: heic is a garbage file format but i keep it in here anyway in case
 	//       your firefox extension supports rendering it
 	// TODO: could add all sensible image formats here
@@ -117,4 +134,9 @@ func fileExists(path string) bool {
 func isDir(path string) bool {
 	st, err := os.Stat(path)
 	return err == nil && st.IsDir()
+}
+
+func isRegularFile(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && st.Mode().IsRegular()
 }

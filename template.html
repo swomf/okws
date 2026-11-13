@@ -2,27 +2,66 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>{{ .Path }}</title>
+<title>{{ .Title }}</title>
 <style>
 img {
-    max-width: 75vw;
-    margin: 10px 0;
+  max-width: 75vw;
+  margin: 10px 0;
+}
+iframe {
+  display: block;
+  width: 100%;
+  height: 85vh;
+  border: 0;
+  margin-top: 1em;
+  background: white;
+  /* filter: invert(1) hue-rotate(180deg); */
 }
 </style>
 </head>
 <body>
 
-<h2>{{ .Path }}</h2>
+<h2>{{ .Title }}</h2>
 
 <div>
 {{ if .Parent }}
   <a href="{{ escapedPath .Parent }}">&lt;-- parent directory</a><br><br>
 {{ end }}
 
+</div>
+
+{{ if .SlugZonePDFURL }}
+<button type="button" id="darkpdf" title="darkpdf js">darkpdf js</button>
+<script>
+document.getElementById("darkpdf").addEventListener("click", async function () {
+  const code = `(() => {// darkpdf.js (lol)
+  const viewer = document.querySelector(".pdfViewer") ||
+    document.querySelector("iframe")?.contentDocument?.querySelector(".pdfViewer");
+  if (viewer) viewer.style.filter = "invert(100%)";})();`;
+    try {
+      await navigator.clipboard.writeText(code);
+      this.textContent = "copied";
+      setTimeout(() => { this.textContent = "darkpdf js"; }, 1500);
+    } catch {
+      console.log("something broke")
+    }
+});
+</script>
+<iframe src="{{ escapedPath .SlugZonePDFURL }}" title="{{ .Title }}"></iframe>
+{{ else }}
+
+{{ if .SlugZone }}
+<span>raw.pdf slug area</span>
+<div>
+{{ range .SlugPapers }}
+  <a href="{{ escapedPath . }}/">{{ base . }}</a><br>
+{{ end }}
+</div>
+{{ else }}
 {{ range .Dirs }}
   <a href="{{ escapedPath . }}/">{{ . }}/</a><br>
 {{ end }}
-</div>
+{{ end }}
 
 {{ range .Images }}
   <img loading="lazy" src="{{ escapedPath . }}" alt="" title="{{ . }}">
@@ -30,6 +69,8 @@ img {
 
 {{ range .Files }}
   <a href="{{ escapedPath . }}">{{ . }}</a><br>
+{{ end }}
+
 {{ end }}
 
 </body>
